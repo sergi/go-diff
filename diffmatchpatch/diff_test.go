@@ -469,6 +469,16 @@ func TestDiffCleanupMerge(t *testing.T) {
 			[]Diff{Diff{DiffEqual, "x"}, Diff{DiffDelete, "ca"}, Diff{DiffEqual, "c"}, Diff{DiffDelete, "b"}, Diff{DiffEqual, "a"}},
 			[]Diff{Diff{DiffEqual, "xca"}, Diff{DiffDelete, "cba"}},
 		},
+		{
+			"Empty merge",
+			[]Diff{Diff{DiffDelete, "b"}, Diff{DiffInsert, "ab"}, Diff{DiffEqual, "c"}},
+			[]Diff{Diff{DiffInsert, "a"}, Diff{DiffEqual, "bc"}},
+		},
+		{
+			"Empty merge with prefix and suffix",
+			[]Diff{Diff{DiffDelete, "ab"}, Diff{DiffInsert, "aXb"}},
+			[]Diff{Diff{DiffEqual, "a"}, Diff{DiffInsert, "X"}, Diff{DiffEqual, "b"}},
+		},
 	} {
 		actual := dmp.DiffCleanupMerge(tc.Diffs)
 		assert.Equal(t, tc.Expected, actual, fmt.Sprintf("Test case #%d, %s", i, tc.Name))
@@ -1492,6 +1502,24 @@ func TestDiffMainWithCheckLines(t *testing.T) {
 		}
 		assert.Equal(t, diffRebuildTexts(resultWithoutCheckLines), diffRebuildTexts(resultWithCheckLines), fmt.Sprintf("Test case #%d, %#v", i, tc))
 	}
+}
+
+func TestDiffMainWithCheckLinesNoEmptyDiffs(t *testing.T) {
+	dmp := New()
+
+	// DiffCleanupMerge used to leave an empty deletion between "o" and "ne"
+	// here after factoring out the common prefix of the merged edits.
+	filler := strings.Repeat("filler line\n", 9)
+	text1 := "two\n\ntw\ntw\n" + filler
+	text2 := "one\n\ntwo\n" + filler
+
+	diffs := dmp.DiffMain(text1, text2, true)
+	for i, d := range diffs {
+		assert.NotEmpty(t, d.Text, fmt.Sprintf("Diff #%d of %#v", i, diffs))
+	}
+	assert.Equal(t, text1, dmp.DiffText1(diffs))
+	assert.Equal(t, text2, dmp.DiffText2(diffs))
+	assert.Equal(t, "-2\t=1\t+ne\t=4\t-3\t+o\t=109", dmp.DiffToDelta(diffs))
 }
 
 func TestMassiveRuneDiffConversion(t *testing.T) {

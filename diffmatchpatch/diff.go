@@ -1022,28 +1022,19 @@ func (dmp *DiffMatchPatch) DiffCleanupMerge(diffs []Diff) []Diff {
 					}
 				}
 				// Delete the offending records and add the merged ones.
-				if countDelete == 0 {
-					diffs = splice(diffs, pointer-countInsert,
-						countDelete+countInsert,
-						Diff{DiffInsert, string(textInsert)})
-				} else if countInsert == 0 {
-					diffs = splice(diffs, pointer-countDelete,
-						countDelete+countInsert,
-						Diff{DiffDelete, string(textDelete)})
-				} else {
-					diffs = splice(diffs, pointer-countDelete-countInsert,
-						countDelete+countInsert,
-						Diff{DiffDelete, string(textDelete)},
-						Diff{DiffInsert, string(textInsert)})
+				// Factoring out the common prefix and suffix can leave one
+				// side empty, so only add the edits that still have text.
+				merged := make([]Diff, 0, 2)
+				if len(textDelete) != 0 {
+					merged = append(merged, Diff{DiffDelete, string(textDelete)})
 				}
+				if len(textInsert) != 0 {
+					merged = append(merged, Diff{DiffInsert, string(textInsert)})
+				}
+				diffs = splice(diffs, pointer-countDelete-countInsert,
+					countDelete+countInsert, merged...)
 
-				pointer = pointer - countDelete - countInsert + 1
-				if countDelete != 0 {
-					pointer++
-				}
-				if countInsert != 0 {
-					pointer++
-				}
+				pointer = pointer - countDelete - countInsert + len(merged) + 1
 			} else if pointer != 0 && diffs[pointer-1].Type == DiffEqual {
 				// Merge this equality with the previous one.
 				diffs[pointer-1].Text += diffs[pointer].Text

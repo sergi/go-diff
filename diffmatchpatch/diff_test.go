@@ -1602,3 +1602,57 @@ func BenchmarkDiffMainRunesLargeDiffLines(b *testing.B) {
 		diffs = dmp.DiffCharsToLines(diffs, linearray)
 	}
 }
+
+func TestDiffCleanupEfficiencyRune(t *testing.T) {
+	dmp := New()
+	dmp.DiffEditCost = 4
+	// Equality "😀" is one rune (4 bytes). The reference algorithm counts
+	// characters, so it is shorter than DiffEditCost and must be eliminated.
+	diffs := dmp.DiffCleanupEfficiency([]Diff{
+		{DiffInsert, "글"},
+		{DiffEqual, "😀"},
+		{DiffDelete, "💩"},
+		{DiffInsert, "\x00"},
+	})
+	assert.Equal(t, []Diff{
+		{DiffDelete, "😀💩"},
+		{DiffInsert, "글😀\x00"},
+	}, diffs)
+}
+
+func TestDiffCleanupEfficiencyRuneEndToEnd(t *testing.T) {
+	dmp := New()
+	dmp.DiffTimeout = 0
+	dmp.DiffEditCost = 4
+	diffs := dmp.DiffCleanupEfficiency(dmp.DiffMain("😀💩", "글😀\x00", true))
+	assert.Equal(t, []Diff{
+		{DiffDelete, "😀💩"},
+		{DiffInsert, "글😀\x00"},
+	}, diffs)
+}
+
+func TestDiffCleanupSemanticOverlapRune(t *testing.T) {
+	dmp := New()
+	// Both overlaps are one rune ("a" and "한"); the reference algorithm
+	// compares character counts, so the tie is resolved in favour of the
+	// first overlap (suffix of the deletion).
+	diffs := dmp.DiffCleanupSemantic([]Diff{
+		{DiffDelete, "한a"},
+		{DiffInsert, "a한"},
+	})
+	assert.Equal(t, []Diff{
+		{DiffDelete, "한"},
+		{DiffEqual, "a"},
+		{DiffInsert, "한"},
+	}, diffs)
+
+	diffs = dmp.DiffCleanupSemantic([]Diff{
+		{DiffDelete, "éa"},
+		{DiffInsert, "aé"},
+	})
+	assert.Equal(t, []Diff{
+		{DiffDelete, "é"},
+		{DiffEqual, "a"},
+		{DiffInsert, "é"},
+	}, diffs)
+}

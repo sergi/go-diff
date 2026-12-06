@@ -70,7 +70,12 @@ func TestPatchApplyMultibyteMonsterDelete(t *testing.T) {
 	b := "a日aaabaaa日aaaaaaaaéaaaé"
 	dmp := New()
 	got, applied := dmp.PatchApply(dmp.PatchMake(a, b), a)
-	assert.Equal(t, []bool{true}, applied)
+	// Cleanup counts characters, not bytes, so the diff for this input is
+	// different and PatchSplitMax now splits the padded patch in two. The
+	// first one still holds 33 bytes of old text, more than MatchMaxBits, so
+	// the long delete path is still used. Both patches apply and the result
+	// is b.
+	assert.Equal(t, []bool{true, true}, applied)
 	assert.Equal(t, b, got)
 }
 

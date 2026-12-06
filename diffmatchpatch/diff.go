@@ -703,9 +703,13 @@ func (dmp *DiffMatchPatch) DiffCleanupSemantic(diffs []Diff) []Diff {
 			insertion := diffs[pointer].Text
 			overlapLength1 := dmp.DiffCommonOverlap(deletion, insertion)
 			overlapLength2 := dmp.DiffCommonOverlap(insertion, deletion)
-			if overlapLength1 >= overlapLength2 {
-				if float64(overlapLength1) >= float64(utf8.RuneCountInString(deletion))/2 ||
-					float64(overlapLength1) >= float64(utf8.RuneCountInString(insertion))/2 {
+			// DiffCommonOverlap returns lengths in bytes; the reference
+			// algorithm compares character counts, so convert to runes.
+			overlapRunes1 := utf8.RuneCountInString(insertion[:overlapLength1])
+			overlapRunes2 := utf8.RuneCountInString(deletion[:overlapLength2])
+			if overlapRunes1 >= overlapRunes2 {
+				if float64(overlapRunes1) >= float64(utf8.RuneCountInString(deletion))/2 ||
+					float64(overlapRunes1) >= float64(utf8.RuneCountInString(insertion))/2 {
 
 					// Overlap found. Insert an equality and trim the surrounding edits.
 					diffs = splice(diffs, pointer, 0, Diff{DiffEqual, insertion[:overlapLength1]})
@@ -715,8 +719,8 @@ func (dmp *DiffMatchPatch) DiffCleanupSemantic(diffs []Diff) []Diff {
 					pointer++
 				}
 			} else {
-				if float64(overlapLength2) >= float64(utf8.RuneCountInString(deletion))/2 ||
-					float64(overlapLength2) >= float64(utf8.RuneCountInString(insertion))/2 {
+				if float64(overlapRunes2) >= float64(utf8.RuneCountInString(deletion))/2 ||
+					float64(overlapRunes2) >= float64(utf8.RuneCountInString(insertion))/2 {
 					// Reverse overlap found. Insert an equality and swap and trim the surrounding edits.
 					overlap := Diff{DiffEqual, deletion[:overlapLength2]}
 					diffs = splice(diffs, pointer, 0, overlap)
@@ -882,7 +886,7 @@ func (dmp *DiffMatchPatch) DiffCleanupEfficiency(diffs []Diff) []Diff {
 	postDel := false
 	for pointer < len(diffs) {
 		if diffs[pointer].Type == DiffEqual { // Equality found.
-			if len(diffs[pointer].Text) < dmp.DiffEditCost &&
+			if utf8.RuneCountInString(diffs[pointer].Text) < dmp.DiffEditCost &&
 				(postIns || postDel) {
 				// Candidate found.
 				equalities = &equality{
@@ -927,7 +931,7 @@ func (dmp *DiffMatchPatch) DiffCleanupEfficiency(diffs []Diff) []Diff {
 			}
 			if len(lastequality) > 0 &&
 				((preIns && preDel && postIns && postDel) ||
-					((len(lastequality) < dmp.DiffEditCost/2) && sumPres == 3)) {
+					((utf8.RuneCountInString(lastequality) < dmp.DiffEditCost/2) && sumPres == 3)) {
 
 				insPoint := equalities.data
 

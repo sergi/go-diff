@@ -151,7 +151,13 @@ func (dmp *DiffMatchPatch) diffCompute(text1, text2 []rune, checklines bool, dea
 		shorttext = text1
 	}
 
-	if i := runesIndex(longtext, shorttext); i != -1 {
+	// The simple search is faster for most texts, but quadratic for repetitive texts.
+	searchBudget := speedupBudget(longtext, shorttext)
+	i := runesIndexBounded(longtext, shorttext, 0, &searchBudget)
+	if searchBudget < 0 {
+		i = runesIndexLinear(longtext, shorttext)
+	}
+	if i != -1 {
 		op := DiffInsert
 		// Swap insertions for deletions if diff is reversed.
 		if len(text1) > len(text2) {
@@ -577,6 +583,13 @@ func (dmp *DiffMatchPatch) diffHalfMatch(text1, text2 []rune) [][]rune {
 	return [][]rune{hm[2], hm[3], hm[0], hm[1], hm[4]}
 }
 
+// speedupBudget limits the rune comparisons of a speedup in diffCompute to a multiple of the text length. Only
+// repetitive texts need more. The constant part lets short texts do all of their comparisons, thus their diffs do
+// not change.
+func speedupBudget(a, b []rune) int {
+	return 1_000_000 + 4*(len(a)+len(b))
+}
+
 // diffHalfMatchI checks if a substring of shorttext exist within longtext such that the substring is at least half the length of longtext?
 // Returns a slice containing the prefix of longtext, the suffix of longtext, the prefix of shorttext, the suffix of shorttext and the common middle, or null if there was no match.
 func (dmp *DiffMatchPatch) diffHalfMatchI(l, s []rune, i int) [][]rune {
@@ -591,9 +604,11 @@ func (dmp *DiffMatchPatch) diffHalfMatchI(l, s []rune, i int) [][]rune {
 	// Start with a 1/4 length substring at position i as a seed.
 	seed := l[i : i+len(l)/4]
 
-	for j := runesIndexOf(s, seed, 0); j != -1; j = runesIndexOf(s, seed, j+1) {
+	budget := speedupBudget(l, s)
+	for j := runesIndexBounded(s, seed, 0, &budget); j != -1; j = runesIndexBounded(s, seed, j+1, &budget) {
 		prefixLength := commonPrefixLength(l[i:], s[j:])
 		suffixLength := commonSuffixLength(l[:i], s[:j])
+		budget -= prefixLength + suffixLength
 
 		if bestCommonLen < suffixLength+prefixLength {
 			bestCommonA = s[j-suffixLength : j]
@@ -606,7 +621,7 @@ func (dmp *DiffMatchPatch) diffHalfMatchI(l, s []rune, i int) [][]rune {
 		}
 	}
 
-	if bestCommonLen*2 < len(l) {
+	if budget < 0 || bestCommonLen*2 < len(l) {
 		return nil
 	}
 

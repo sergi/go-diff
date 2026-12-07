@@ -1459,6 +1459,36 @@ func TestDiffMainWithTimeout(t *testing.T) {
 	assert.True(t, delta < (dmp.DiffTimeout*100), fmt.Sprintf("%v !< %v", delta, dmp.DiffTimeout*100))
 }
 
+func TestDiffMainSpeedupsDoLinearWork(t *testing.T) {
+	n := 100000
+	a := func(n int) string { return strings.Repeat("a", n) }
+	xyz := strings.Repeat("xyxyxz", n/20)
+	ab := strings.Repeat("ab", n/8)
+
+	for _, tc := range []struct {
+		name         string
+		text1, text2 string
+		levenshtein  int
+	}{
+		{"half-match, repeated run", "b" + a(n) + "c", "d" + a(n) + "e", 2},
+		{"half-match, period of two", "x" + strings.Repeat("ab", n/2) + "y", "p" + strings.Repeat("ba", n/2) + "q", 4},
+		{"substring search, not a substring", "c" + a(n) + "d", a(n/2) + "b", n/2 + 2},
+		{"substring search, substring", "<" + xyz + xyz + ab + ab + ">", xyz + ab, len(xyz) + len(ab) + 2},
+	} {
+		dmp := New()
+		dmp.DiffTimeout = 100 * time.Millisecond
+
+		start := time.Now()
+		diffs := dmp.DiffMain(tc.text1, tc.text2, false)
+		elapsed := time.Since(start)
+
+		assert.True(t, elapsed < 2*time.Second, fmt.Sprintf("%s: DiffMain took %v with DiffTimeout %v", tc.name, elapsed, dmp.DiffTimeout))
+		assert.Equal(t, tc.text1, dmp.DiffText1(diffs), tc.name)
+		assert.Equal(t, tc.text2, dmp.DiffText2(diffs), tc.name)
+		assert.Equal(t, tc.levenshtein, dmp.DiffLevenshtein(diffs), tc.name)
+	}
+}
+
 func TestDiffMainWithCheckLines(t *testing.T) {
 	type TestCase struct {
 		Text1 string

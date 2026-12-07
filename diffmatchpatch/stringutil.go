@@ -188,3 +188,52 @@ func runeToInt(r rune) uint32 {
 
 	panic(fmt.Sprintf("Unexpected state decoding rune=%v size=%d", r, size))
 }
+
+// runesIndexBounded is runesIndexOf with a budget of rune comparisons. It returns -1 when the budget is used.
+func runesIndexBounded(target, pattern []rune, i int, budget *int) int {
+	if i < 0 {
+		i = 0
+	}
+	last := len(target) - len(pattern)
+	for ; i <= last && *budget >= 0; i++ {
+		k := 0
+		for k < len(pattern) && target[i+k] == pattern[k] {
+			k++
+		}
+		*budget -= k + 1
+		if k == len(pattern) {
+			return i
+		}
+	}
+	return -1
+}
+
+// runesIndexLinear is runesIndex in linear time (Knuth-Morris-Pratt).
+func runesIndexLinear(target, pattern []rune) int {
+	if len(pattern) == 0 {
+		return 0
+	}
+	// border[i] is the length of the longest proper prefix of pattern[:i+1] that is also its suffix.
+	border := make([]int, len(pattern))
+	for i, k := 1, 0; i < len(pattern); i++ {
+		for k > 0 && pattern[i] != pattern[k] {
+			k = border[k-1]
+		}
+		if pattern[i] == pattern[k] {
+			k++
+		}
+		border[i] = k
+	}
+	for i, k := 0, 0; i < len(target); i++ {
+		for k > 0 && target[i] != pattern[k] {
+			k = border[k-1]
+		}
+		if target[i] == pattern[k] {
+			k++
+		}
+		if k == len(pattern) {
+			return i - k + 1
+		}
+	}
+	return -1
+}

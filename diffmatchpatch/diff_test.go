@@ -637,6 +637,27 @@ func TestDiffCleanupSemanticLossless(t *testing.T) {
 	}
 }
 
+func TestDiffCleanupSemanticLosslessLongShift(t *testing.T) {
+	n := 20000
+	diffs := []Diff{
+		{DiffEqual, "x\n"},
+		{DiffInsert, "a\n"},
+		{DiffEqual, strings.Repeat("a\n", n) + "y"},
+	}
+	expected := []Diff{
+		{DiffEqual, "x\n" + strings.Repeat("a\n", n)},
+		{DiffInsert, "a\n"},
+		{DiffEqual, "y"},
+	}
+
+	start := time.Now()
+	actual := New().DiffCleanupSemanticLossless(diffs)
+	elapsed := time.Since(start)
+
+	assert.True(t, elapsed < 2*time.Second, fmt.Sprintf("DiffCleanupSemanticLossless took %v", elapsed))
+	assert.Equal(t, expected, actual)
+}
+
 func TestDiffCleanupSemantic(t *testing.T) {
 	type TestCase struct {
 		Name string

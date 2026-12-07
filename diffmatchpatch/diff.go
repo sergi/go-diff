@@ -740,7 +740,6 @@ var (
 	nonAlphaNumericRegex = regexp.MustCompile(`[^a-zA-Z0-9]`)
 	whitespaceRegex      = regexp.MustCompile(`\s`)
 	linebreakRegex       = regexp.MustCompile(`[\r\n]`)
-	blanklineEndRegex    = regexp.MustCompile(`\n\r?\n$`)
 	blanklineStartRegex  = regexp.MustCompile(`^\r?\n\r?\n`)
 )
 
@@ -764,7 +763,7 @@ func diffCleanupSemanticScore(one, two string) int {
 	whitespace2 := nonAlphaNumeric2 && whitespaceRegex.MatchString(char2)
 	lineBreak1 := whitespace1 && linebreakRegex.MatchString(char1)
 	lineBreak2 := whitespace2 && linebreakRegex.MatchString(char2)
-	blankLine1 := lineBreak1 && blanklineEndRegex.MatchString(one)
+	blankLine1 := lineBreak1 && (strings.HasSuffix(one, "\n\n") || strings.HasSuffix(one, "\n\r\n"))
 	blankLine2 := lineBreak2 && blanklineStartRegex.MatchString(two)
 
 	if blankLine1 || blankLine2 {
@@ -811,30 +810,31 @@ func (dmp *DiffMatchPatch) DiffCleanupSemanticLossless(diffs []Diff) []Diff {
 			}
 
 			// Second, step character by character right, looking for the best fit.
-			bestEquality1 := equality1
-			bestEdit := edit
-			bestEquality2 := equality2
-			bestScore := diffCleanupSemanticScore(equality1, edit) +
-				diffCleanupSemanticScore(edit, equality2)
+			// The three parts are always consecutive parts of the same text.
+			text := equality1 + edit + equality2
+			start, end := len(equality1), len(equality1)+len(edit)
+			bestStart := start
+			bestScore := diffCleanupSemanticScore(text[:start], text[start:end]) +
+				diffCleanupSemanticScore(text[start:end], text[end:])
 
-			for len(edit) != 0 && len(equality2) != 0 {
-				_, sz := utf8.DecodeRuneInString(edit)
-				if len(equality2) < sz || edit[:sz] != equality2[:sz] {
+			for start < end && end < len(text) {
+				_, sz := utf8.DecodeRuneInString(text[start:])
+				if len(text)-end < sz || text[start:start+sz] != text[end:end+sz] {
 					break
 				}
-				equality1 += edit[:sz]
-				edit = edit[sz:] + equality2[:sz]
-				equality2 = equality2[sz:]
-				score := diffCleanupSemanticScore(equality1, edit) +
-					diffCleanupSemanticScore(edit, equality2)
+				start += sz
+				end += sz
+				score := diffCleanupSemanticScore(text[:start], text[start:end]) +
+					diffCleanupSemanticScore(text[start:end], text[end:])
 				// The >= encourages trailing rather than leading whitespace on edits.
 				if score >= bestScore {
 					bestScore = score
-					bestEquality1 = equality1
-					bestEdit = edit
-					bestEquality2 = equality2
+					bestStart = start
 				}
 			}
+			bestEquality1 := text[:bestStart]
+			bestEdit := text[bestStart : bestStart+len(edit)]
+			bestEquality2 := text[bestStart+len(edit):]
 
 			if diffs[pointer-1].Text != bestEquality1 {
 				// We have an improvement, save it back to the diff.

@@ -344,6 +344,39 @@ func TestPatchApply(t *testing.T) {
 	}
 }
 
+func TestPatchApplyDeleteThresholdMultibyte(t *testing.T) {
+	// The "Big delete" cases from TestPatchApply, with every character
+	// replaced by a three-byte one. The delete threshold counts characters,
+	// not bytes, so both must give the same result.
+	const ascii = "0123456789xyabc-+"
+	const wide = "〇一二三四五六七八九甲乙丙丁戊ー＋"
+	toWide := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			return []rune(wide)[strings.IndexRune(ascii, r)]
+		}, s)
+	}
+
+	dmp := New()
+	dmp.MatchDistance = 1000
+	dmp.MatchThreshold = 0.5
+	dmp.PatchDeleteThreshold = 0.5
+
+	for _, tc := range []struct {
+		Name     string
+		Text1    string
+		Text2    string
+		TextBase string
+	}{
+		{"Big delete, small Diff", "x1234567890123456789012345678901234567890123456789012345678901234567890y", "xabcy", "x123456789012345678901234567890-----++++++++++-----123456789012345678901234567890y"},
+		{"Big delete, big Diff", "x1234567890123456789012345678901234567890123456789012345678901234567890y", "xabcy", "x12345678901234567890---------------++++++++++---------------12345678901234567890y"},
+	} {
+		want, _ := dmp.PatchApply(dmp.PatchMake(tc.Text1, tc.Text2), tc.TextBase)
+
+		actual, _ := dmp.PatchApply(dmp.PatchMake(toWide(tc.Text1), toWide(tc.Text2)), toWide(tc.TextBase))
+		assert.Equal(t, toWide(want), actual, tc.Name)
+	}
+}
+
 func TestPatchMakeOutOfRangePanic(t *testing.T) {
 	text1 := `
   1111111111111 000000

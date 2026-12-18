@@ -1309,11 +1309,11 @@ func (dmp *DiffMatchPatch) DiffFromDelta(text1 string, delta string) (diffs []Di
 				return nil, errors.New("Negative number in DiffFromDelta: " + param)
 			}
 
-			i += int(n)
-			// Break out if we are out of bounds, go1.6 can't handle this very well
-			if i > len(runes) {
-				break
+			// Check the remaining rune count before advancing the cursor.
+			if n > int64(len(runes)-i) {
+				return nil, fmt.Errorf("Delta length (%v) is different from source text length (%v)", uint64(i)+uint64(n), len(runes))
 			}
+			i += int(n)
 			// Remember that string slicing is by byte - we want by rune here.
 			text := string(runes[i-int(n) : i])
 

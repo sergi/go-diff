@@ -1121,6 +1121,7 @@ func TestDiffDelta(t *testing.T) {
 	dmp := New()
 
 	for i, tc := range []TestCase{
+		{"Delta length exceeds signed range", "x", "=1\t-9223372036854775807", "Delta length (9223372036854775808) is different from source text length (1)"},
 		{"Delta shorter than text", "jumps over the lazyx", "=4\t-1\t+ed\t=6\t-3\t+a\t=5\t+old dog", "Delta length (19) is different from source text length (20)"},
 		{"Delta longer than text", "umps over the lazy", "=4\t-1\t+ed\t=6\t-3\t+a\t=5\t+old dog", "Delta length (19) is different from source text length (18)"},
 		{"Invalid URL escaping", "", "+%c3%xy", "invalid URL escape \"%xy\""},

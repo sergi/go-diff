@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -737,11 +738,10 @@ func (dmp *DiffMatchPatch) DiffCleanupSemantic(diffs []Diff) []Diff {
 
 // Define some regex patterns for matching boundaries.
 var (
-	nonAlphaNumericRegex = regexp.MustCompile(`[^a-zA-Z0-9]`)
-	whitespaceRegex      = regexp.MustCompile(`\s`)
-	linebreakRegex       = regexp.MustCompile(`[\r\n]`)
-	blanklineEndRegex    = regexp.MustCompile(`\n\r?\n$`)
-	blanklineStartRegex  = regexp.MustCompile(`^\r?\n\r?\n`)
+	whitespaceRegex     = regexp.MustCompile(`\s`)
+	linebreakRegex      = regexp.MustCompile(`[\r\n]`)
+	blanklineEndRegex   = regexp.MustCompile(`\n\r?\n$`)
+	blanklineStartRegex = regexp.MustCompile(`^\r?\n\r?\n`)
 )
 
 // diffCleanupSemanticScore computes a score representing whether the internal boundary falls on logical boundaries.
@@ -758,8 +758,8 @@ func diffCleanupSemanticScore(one, two string) int {
 	char1 := string(rune1)
 	char2 := string(rune2)
 
-	nonAlphaNumeric1 := nonAlphaNumericRegex.MatchString(char1)
-	nonAlphaNumeric2 := nonAlphaNumericRegex.MatchString(char2)
+	nonAlphaNumeric1 := !unicode.IsLetter(rune1) && !unicode.IsDigit(rune1)
+	nonAlphaNumeric2 := !unicode.IsLetter(rune2) && !unicode.IsDigit(rune2)
 	whitespace1 := nonAlphaNumeric1 && whitespaceRegex.MatchString(char1)
 	whitespace2 := nonAlphaNumeric2 && whitespaceRegex.MatchString(char2)
 	lineBreak1 := whitespace1 && linebreakRegex.MatchString(char1)

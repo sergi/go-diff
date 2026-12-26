@@ -556,6 +556,19 @@ func TestDiffCleanupSemanticLossless(t *testing.T) {
 			},
 		},
 		{
+			"Accented letters are part of a word",
+			[]Diff{
+				{DiffEqual, "Ce "},
+				{DiffInsert, "café "},
+				{DiffEqual, "café fume."},
+			},
+			[]Diff{
+				{DiffEqual, "Ce café "},
+				{DiffInsert, "café "},
+				{DiffEqual, "fume."},
+			},
+		},
+		{
 			"Alphanumeric boundaries",
 			[]Diff{
 				Diff{DiffEqual, "The-c"},

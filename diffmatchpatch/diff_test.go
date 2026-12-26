@@ -1299,6 +1299,22 @@ func TestDiffBisect(t *testing.T) {
 	}, dmp.DiffBisect("\xe0\xe5", "\xe0\xe5", time.Now().Add(time.Minute)))
 }
 
+func TestDiffBisectShortInputs(t *testing.T) {
+	dmp := New()
+	for _, tc := range []struct {
+		from, to string
+		want     []Diff
+	}{
+		{"a", "b", []Diff{{DiffDelete, "a"}, {DiffInsert, "b"}}},
+		{"é", "é", []Diff{{DiffEqual, "é"}}},
+		{"", "猫", []Diff{{DiffInsert, "猫"}}},
+		{"ab", "", []Diff{{DiffDelete, "ab"}}},
+		{"", "", nil},
+	} {
+		assert.Equal(t, tc.want, dmp.DiffBisect(tc.from, tc.to, time.Time{}), "%q to %q", tc.from, tc.to)
+	}
+}
+
 func TestDiffMain(t *testing.T) {
 	type TestCase struct {
 		Text1 string

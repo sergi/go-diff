@@ -265,6 +265,11 @@ func (dmp *DiffMatchPatch) diffBisect(runes1, runes2 []rune, deadline time.Time)
 	runes1Len, runes2Len := len(runes1), len(runes2)
 
 	maxD := (runes1Len + runes2Len + 1) / 2
+	if maxD < 2 {
+		// The vectors have no room for vOffset+1. The main diff handles
+		// these base cases without bisecting.
+		return dmp.diffMainRunes(runes1, runes2, false, deadline)
+	}
 	vOffset := maxD
 	vLength := 2 * maxD
 

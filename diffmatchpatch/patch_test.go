@@ -105,6 +105,34 @@ func TestPatchFromText(t *testing.T) {
 	assert.Nil(t, err)
 }
 
+func TestPatchFromTextLineEndings(t *testing.T) {
+	dmp := New()
+	original := "a"
+	expected := "b\r\n"
+	canonical := dmp.PatchToText(dmp.PatchMake(original, expected))
+	crlf := strings.ReplaceAll(canonical, "\n", "\r\n")
+
+	for _, tc := range []struct {
+		name string
+		text string
+	}{
+		{"LF", canonical},
+		{"CRLF", crlf},
+		{"mixed", strings.Replace(crlf, "\r\n", "\n", 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			patches, err := dmp.PatchFromText(tc.text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assert.Equal(t, canonical, dmp.PatchToText(patches))
+			got, applied := dmp.PatchApply(patches, original)
+			assert.Equal(t, []bool{true}, applied)
+			assert.Equal(t, expected, got)
+		})
+	}
+}
+
 func TestPatchToText(t *testing.T) {
 	type TestCase struct {
 		Patch string

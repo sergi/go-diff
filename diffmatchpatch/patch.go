@@ -595,6 +595,10 @@ func (dmp *DiffMatchPatch) PatchFromText(textline string) ([]Patch, error) {
 		return patches, nil
 	}
 	text := strings.Split(textline, "\n")
+	// Strip CR only before a line break, before decoding escaped payloads.
+	for i := 0; i < len(text)-1; i++ {
+		text[i] = strings.TrimSuffix(text[i], "\r")
+	}
 	textPointer := 0
 
 	var patch Patch
